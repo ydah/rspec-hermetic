@@ -1,0 +1,112 @@
+module RSpec
+  module Hermetic
+    VERSION: String
+
+    class Error < StandardError
+    end
+
+    def self.configuration: () -> Configuration
+    def self.configure: (?untyped rspec_config) { (Configuration) -> untyped } -> Configuration
+    def self.install!: (untyped rspec_config) -> untyped
+    def self.configure_minitest: () { (Configuration) -> untyped } -> Configuration
+
+    class Configuration
+      attr_accessor probes: Array[Symbol]
+      attr_accessor on_pollution: Symbol
+      attr_accessor root_path: String
+      attr_accessor constant_namespaces: Array[untyped]
+      attr_accessor constant_exclude_patterns: Array[untyped]
+      attr_accessor constants_max_depth: Integer
+      attr_accessor constants_max_entries: Integer
+      attr_accessor constants_graph: bool
+      attr_accessor constants_graph_max_depth: Integer
+      attr_accessor constants_graph_max_nodes: Integer
+      attr_accessor filesystem_paths: Array[String]
+      attr_accessor filesystem_exclude_patterns: Array[String]
+      attr_accessor filesystem_content_hash_bytes: Integer
+      attr_accessor filesystem_max_entries: Integer
+      attr_accessor filesystem_max_depth: Integer?
+      attr_accessor forensic: bool
+      attr_accessor randomness_seed_probe: bool
+      attr_accessor resource_process_probe: bool
+      attr_accessor rails_config_paths: Array[String]
+      attr_accessor probe_sampling: Hash[Symbol, Integer]
+      attr_accessor report_probe_errors: bool
+      attr_accessor candidate_report_path: String?
+      attr_accessor auto_reset: untyped
+      attr_accessor track_resource_origins: bool
+
+      attr_reader allowlist: Allowlist
+
+      def initialize: () -> void
+      def allow: () { (Allowlist) -> untyped } -> untyped
+      def probe_interval: (Symbol) -> Integer
+      def auto_reset_probe?: (Symbol) -> bool
+    end
+
+    class Allowlist
+      def env: (*untyped patterns) -> untyped
+      def path: (*untyped patterns) -> untyped
+      def constant: (*untyped patterns) -> untyped
+      def append_only: (*untyped patterns) -> untyped
+    end
+
+    class CandidateReport
+      def initialize: (String path) -> void
+      def append: (Hash[String, untyped] candidate) -> untyped
+      def read: () -> Array[Hash[String, untyped]]
+    end
+
+    class VerifyTask
+      DEFAULT_CANDIDATES: String
+
+      def self.install: (?String name) -> untyped
+      def initialize: (String candidates_path, ?output: untyped) -> void
+      def run: () -> untyped
+    end
+
+    class Evaluation
+      def initialize: (?output_path: String) -> void
+      def run: () -> Hash[String, untyped]
+    end
+
+    class EvaluationTask
+      DEFAULT_OUTPUT: String
+
+      def self.install: (?String name) -> untyped
+      def self.install_corpus: (?String name) -> untyped
+    end
+
+    class CorpusEvaluation
+      def initialize: (
+        output_path: String,
+        ?project_path: String,
+        ?baseline_command: String?,
+        hermetic_command: String,
+        ?candidate_report_path: String,
+        ?judgments_path: String?
+      ) -> void
+
+      def run: () -> Hash[String, untyped]
+    end
+
+    class Restorer
+      def initialize: (Configuration configuration) -> void
+      def restore: (untyped change_set, untyped before_snapshot, ?context: untyped) -> untyped
+    end
+
+    module ResourceTracker
+      ORIGIN_IVAR: Symbol
+
+      def self.install!: () -> untyped
+      def self.start!: () -> untyped
+      def self.stop!: () -> untyped
+      def self.annotate: (untyped resource) -> untyped
+      def self.origin_for: (untyped resource) -> untyped
+    end
+  end
+end
+
+module Rspec
+  Hermetic: singleton(RSpec::Hermetic)
+end
