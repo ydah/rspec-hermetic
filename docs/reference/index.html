@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | rspec-hermetic</title>
+  <meta name="description" content="Detect RSpec examples that leak global state, resources, time travel, randomness, or filesystem changes.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">rspec-hermetic</a>
+    <a href="https://github.com/ydah/rspec-hermetic">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#usage">Usage</a>
+<a class="sub" href="#usage-1">Example metadata</a>
+<a class="sub" href="#usage-2">Probes</a>
+<a class="sub" href="#usage-3">Forensic mode</a>
+<a class="sub" href="#usage-4">Candidate verification</a>
+<a class="sub" href="#usage-5">Minitest</a>
+<a class="sub" href="#usage-6">Evaluation</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/rspec-hermetic#readme">rspec-hermetic README on main</a>. Check the <a href="https://rubygems.org/gems/rspec-hermetic">published version</a> for release availability.</p>
+<h2 id="usage">Usage</h2>
+<p>Configure it in <code>spec/spec_helper.rb</code>:</p>
+<pre><code class="language-ruby">require &quot;rspec/hermetic&quot;
+
+RSpec.configure do |config|
+  RSpec::Hermetic.configure(config) do |hermetic|
+    hermetic.probes = %i[env constants globals ruby_runtime rails time randomness resources]
+    hermetic.on_pollution = :risky # :risky, :fail, or :report
+    hermetic.constant_namespaces = [MyApp]
+    hermetic.filesystem_paths = [&quot;app&quot;, &quot;config&quot;]
+    hermetic.randomness_seed_probe = true # opt in to Kernel.srand seed sampling
+    hermetic.resource_process_probe = true # opt in to child process scanning
+    hermetic.auto_reset = false # true or probe list, e.g. %i[env rails time]
+    hermetic.candidate_report_path = &quot;tmp/rspec_hermetic_candidates.json&quot;
+
+    hermetic.allow do |allow|
+      allow.env &quot;CI&quot;, &quot;RAILS_*&quot;
+      allow.path &quot;tmp/**&quot;, &quot;log/test.log&quot;
+      allow.constant(/\AFactoryBot::/)
+      allow.append_only &quot;Warning.deduplicated&quot;
+    end
+  end
+end
+</code></pre>
+<h3 id="usage-1">Example metadata</h3>
+<p>Use metadata for intentional pollution in one example:</p>
+<pre><code class="language-ruby">it &quot;changes locale globally&quot;, hermetic: { allow: [:i18n_locale] } do
+  I18n.locale = :ja
+end
+</code></pre>
+<h3 id="usage-2">Probes</h3>
+<p>Available probes:</p>
+<ul>
+<li><code>env</code>: <code>ENV.to_h</code></li>
+<li><code>constants</code>: configured namespaces, or top-level constants by default
+using bounded ObjectSpace reachable-object fingerprints</li>
+<li><code>globals</code>: selected Ruby globals such as <code>$LOAD_PATH</code> and stdio</li>
+<li><code>ruby_runtime</code>: warning, encoding, GC, and thread runtime flags</li>
+<li><code>rails</code>: I18n, Time.zone, Rails.cache, mailer/job counts, CurrentAttributes</li>
+<li><code>time</code>: wall-clock/monotonic offset, ActiveSupport time helper state, and
+Timecop travel state when present</li>
+<li><code>randomness</code>: Random/FactoryBot state that can be read safely, with optional
+<code>Kernel.srand</code> seed sampling via <code>randomness_seed_probe</code></li>
+<li><code>resources</code>: live threads, open IO objects, ActiveRecord pool state, and
+optional child process scanning via <code>resource_process_probe</code></li>
+<li><code>filesystem</code>: configured paths under <code>root_path</code> (<code>.</code> by default when enabled),
+with metadata and small-file SHA256 content hashes</li>
+</ul>
+<p><code>append_only</code> patterns only downgrade a change to a warning when the new value
+preserves the old value as a prefix/subset. Replacing existing values is still
+reported as pollution.</p>
+<p>The RSpec hook is installed outside existing <code>around(:each)</code> hooks on RSpec 3
+by using RSpec's hook collection when available. On unsupported RSpec versions
+it falls back to normal <code>around(:each)</code> registration.</p>
+<p><code>auto_reset</code> is opt-in. Set it to <code>true</code> or a probe list to restore supported
+state after reporting: ENV, selected globals/runtime flags, Rails globals,
+time helpers, randomness seed, added constants, leaked threads/IO objects,
+leaked child processes, and filesystem additions/modifications/deletions when
+file contents were captured.</p>
+<p>Resource origin tracking is enabled by default. It annotates resources created
+while an example is running so leaked threads and IO objects can include the
+creation callsite in the report.</p>
+<h3 id="usage-3">Forensic mode</h3>
+<p>For order-dependent failures, require forensic mode:</p>
+<pre><code class="language-bash">bundle exec rspec --seed 1234 --require rspec/hermetic/forensic
+</code></pre>
+<p>It compares a failing example's starting state with the suite baseline and
+reports the last example that changed each dirty key when known. Candidate
+pairs are written to <code>candidate_report_path</code> as JSON.</p>
+<h3 id="usage-4">Candidate verification</h3>
+<p>To verify known polluter/victim candidates:</p>
+<pre><code class="language-bash">bundle exec rake hermetic:verify[tmp/rspec_hermetic_candidates.json]
+</code></pre>
+<p>The JSON file can be an array of objects or newline-delimited JSON:</p>
+<pre><code class="language-json">[
+  { &quot;polluter&quot;: &quot;spec/models/user_spec.rb:12&quot;, &quot;victim&quot;: &quot;spec/models/user_spec.rb:48&quot; }
+]
+</code></pre>
+<h3 id="usage-5">Minitest</h3>
+<p>Minitest can use the same detector:</p>
+<pre><code class="language-ruby">require &quot;rspec/hermetic/minitest&quot;
+
+RSpec::Hermetic.configure_minitest do |hermetic|
+  hermetic.probes = %i[env globals ruby_runtime resources filesystem]
+  hermetic.on_pollution = :fail
+end
+</code></pre>
+<h3 id="usage-6">Evaluation</h3>
+<p>Run the built-in seeded pollution evaluation:</p>
+<pre><code class="language-bash">bundle exec rake hermetic:evaluate[tmp/rspec_hermetic_evaluation.json]
+</code></pre>
+<p>The report includes probe-level seeded recall and is intended as the local
+baseline for the evaluation workflow described in the design document.</p>
+<p>Run an external corpus evaluation by providing commands through the environment:</p>
+<pre><code class="language-bash">HERMETIC_BASELINE_COMMAND=&quot;bundle exec rspec&quot; \
+HERMETIC_COMMAND=&quot;bundle exec rspec --require rspec/hermetic/forensic&quot; \
+HERMETIC_CANDIDATES=&quot;tmp/rspec_hermetic_candidates.json&quot; \
+bundle exec rake hermetic:evaluate_corpus[tmp/rspec_hermetic_corpus.json]
+</code></pre>
+<p>If <code>HERMETIC_JUDGMENTS</code> points to a JSON file keyed by
+<code>polluter|victim|probe|key</code>, the corpus report includes false-alarm counts and
+rates alongside overhead and candidate counts.</p>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/rspec-hermetic">RubyGems</a>
+  <a href="https://github.com/ydah/rspec-hermetic#readme">README</a>
+  <a href="https://github.com/ydah/rspec-hermetic/issues">Issues</a>
+</footer>
+</body>
+</html>
