@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
-  <title>rspec-hermetic</title>
-  <path fill="#21a687" d="M22 4h36l19 23-6 33-31 18L9 60 3 27Z"/>
-  <path fill="#3bd892" d="M3 27 22 4h36l19 23-37-12Z"/>
-  <path fill="#187b77" d="M9 60 3 27l15 28 22 23Z"/>
-  <path fill="#29d196" d="m71 60 6-33-15 28-22 23Z"/>
-  <path d="M26 36h28v20H26z M31 36v-5a9 9 0 0 1 18 0v5M40 44v5" fill="none" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" stroke-linecap="round" stroke-linejoin="round">
+  <title>rspec-hermetic — A sealed specimen jar</title>
+  <rect fill="#7350AC" x="22" y="7" width="56" height="16" rx="4"/>
+  <rect fill="#219EA7" x="16" y="24" width="68" height="68" rx="17"/>
+  <rect fill="#D1F5F1" x="23" y="30" width="54" height="55" rx="12"/>
+  <path fill="#7271D8" d="M23 59Q34 50 50 61T77 59V74Q77 85 65 85H35Q23 85 23 74Z"/>
+  <ellipse fill="#78BECC" cx="59" cy="41" rx="6" ry="6"/>
+  <ellipse fill="#FFFFFF" cx="38" cy="68" rx="4" ry="4"/>
+  <path stroke="#523A8B" stroke-width="4" fill="none" d="M12 23H88"/>
 </svg>
